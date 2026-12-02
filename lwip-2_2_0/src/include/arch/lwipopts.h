@@ -208,7 +208,7 @@ a lot of data that needs to be copied, this should be set high. */
 #define TCP_SNDLOWAT            (TCP_SND_BUF/2)
 
 /* TCP receive window. */
-#define TCP_WND                 (2 * TCP_MSS)
+#define TCP_WND                 TCP_MSS /* Per-connection queue covers the full advertised window. */
 
 /* Maximum number of retransmissions of data segments. */
 #define TCP_MAXRTX              12

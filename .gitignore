@@ -25,3 +25,6 @@ Src/Projects/MDK-ARM/build/
 Src/Projects/MDK-ARM/*.bin
 RTE/
 JLinkLog.txt
+
+# Local build and validation artifacts
+/lwip_ch390d/build/

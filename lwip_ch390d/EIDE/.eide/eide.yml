@@ -24,6 +24,9 @@ virtualFolder:
             - path: ../Src/usart.c
             - path: ../Src/stm32g0xx_it.c
             - path: ../Src/stm32g0xx_hal_msp.c
+            - path: ../Src/control_transport.c
+            - path: ../Src/network_app.c
+            - path: ../Src/flash_net_cfg.c
           folders: []
     - name: Drivers
       files: []
@@ -190,7 +193,7 @@ targets:
             ro-base: ""
             rw-base: ""
             xo-base: ""
-        scatterFilePath: ""
+        scatterFilePath: ../MDK-ARM/stm32g070rb_flash.scat
         storageLayout:
           RAM:
             - id: 1
@@ -254,7 +257,7 @@ targets:
               isChecked: true
               isStartup: true
               mem:
-                size: "0x20000"
+                size: "0x1F800"
                 startAddr: "0x8000000"
               tag: IROM
             - id: 2
@@ -264,7 +267,7 @@ targets:
                 size: "0x0"
                 startAddr: "0x0"
               tag: IROM
-        useCustomScatterFile: false
+        useCustomScatterFile: true
     uploadConfigMap:
       JLink:
         baseAddr: ""

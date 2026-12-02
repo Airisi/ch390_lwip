@@ -38,9 +38,12 @@
 #include "udp_echo.h"
 #include "lwip/udp.h"
 #include <string.h>
+#include <stdio.h>
 #include "lwipopts.h"
 #include "lwip/ip_addr.h"
 #include "flash_net_cfg.h"
+#include "network_app.h"
+#include "control_transport.h"
 
 /* USER CODE END Includes */
 
@@ -60,7 +63,6 @@ void query_net_config(void);
 
 /* 网络配置相关变量 */
 volatile uint8_t net_mode = 0;          /* 0=DHCP, 1=静态IP */
-static uint8_t dhcp_prev_bound = 0;     /* 上次DHCP状态: 0=未绑定, 1=已绑定 */
 static uint8_t static_ip_frame = 0;     /* 静态IP配置帧计数: 0=空闲, 1=已收IP, 2=已收Mask */
 static uint8_t static_ip[4] = {0};
 static uint8_t static_mask[4] = {0};
@@ -77,72 +79,8 @@ static uint8_t static_gw[4] = {0};
 
 /* Private macro -------------------------------------------------------------*/
 /* USER CODE BEGIN PM */
-/**
- * @name ch390_int_handler
- * @brief Handle CH390 interrupt events, include packet receive
- */
-void ch390_int_handler()
-{
-    uint8_t int_status = ch390_get_int_status();
-    // Link status changed
-    if(int_status & ISR_LNKCHG)
-    {
-       HAL_Delay (65);
-      if (ch390_get_link_status())
-       {
-         // printf("netif link up\r\n");
-            netif_set_link_up(&ch390_netif);
-        }
-        else
-        {
-          //  printf("netif link down\r\n");
-            netif_set_link_down(&ch390_netif);
-        }
-        ch390_write_reg(CH390_ISR, ISR_LNKCHG);
-    }
-    // Receive overflow
-      if(int_status & ISR_ROS)
-     {
-      //  printf("Receive overflow\r\n");
-        struct ethernetif *ethernetif = ch390_netif.state;
-        do {
-            ethernetif_input(&ch390_netif);
-        } while (ethernetif->rx_len != 0);
-     }
-    // Receive overflow counter overflow
-    if (int_status & ISR_ROO) printf("Overflow counter overflow\r\n");
-    // Packet transmitted
-    //    if(int_status & ISR_PT) printf("Packet sent\r\n");
-    // Packet received
-    if (int_status & ISR_PR)
-    {
-        struct ethernetif *ethernetif = ch390_netif.state;
-        do {
-           ethernetif_input(&ch390_netif);
-        } while (ethernetif->rx_len != 0);
-    }
-}
-/**
- * @name ch390_print_info
- * @brief Read and print chip's ID and MAC address
- */
-void ch390_print_info()
-{
-    uint8_t i;
-    uint8_t mac_addr[6];
-    uint16_t vid = ch390_get_vendor_id();
-    uint16_t pid = ch390_get_product_id();
-    printf("ID: %04x%04x\r\n", vid, pid);
 
-    ch390_get_mac(mac_addr);
-    printf("MAC: ");
-    for (i = 0; i < 6; i++)
-    {
-        printf("%02X ", mac_addr[i]);
-    }
-    printf("\r\n");
-}
-/* USER CODE END PM */
+  /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
 
@@ -168,9 +106,7 @@ void SystemClock_Config(void);
 int main(void)
 {
   /* USER CODE BEGIN 1 */
-  struct ip4_addr ipaddr, netmask, gateway;
-  struct dhcp *dhcp;
-  FlashNetCfg_t flash_cfg;
+
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -198,112 +134,16 @@ int main(void)
   MX_USART1_UART_Init();
   HAL_Delay(10);
   /* USER CODE BEGIN 2 */
-  /* 从Flash加载网络配置 */
-  if (flash_net_cfg_load(&flash_cfg) == 0 && flash_cfg.net_mode == 1)
-  {
-    /* Flash中有有效的静态IP配置 */
-    net_mode = 1;
-    IP4_ADDR(&ipaddr, flash_cfg.ip[0], flash_cfg.ip[1], flash_cfg.ip[2], flash_cfg.ip[3]);
-    IP4_ADDR(&netmask, flash_cfg.mask[0], flash_cfg.mask[1], flash_cfg.mask[2], flash_cfg.mask[3]);
-    IP4_ADDR(&gateway, flash_cfg.gw[0], flash_cfg.gw[1], flash_cfg.gw[2], flash_cfg.gw[3]);
-    init_lwip_netif(&ipaddr, &netmask, &gateway);
-    printf("Load static IP from flash\r\n");
-    printf("IP  : %s\r\n", ip4addr_ntoa(&ipaddr));
-    printf("Mask: %s\r\n", ip4addr_ntoa(&netmask));
-    printf("GW  : %s\r\n", ip4addr_ntoa(&gateway));
-  }
-  else
-  {
-    printf("DHCP mode\r\n");
-    /* DHCP模式 */
-    net_mode = 0;
-    IP4_ADDR(&ipaddr, 0, 0, 0, 0);
-    IP4_ADDR(&netmask, 0, 0, 0, 0);
-    IP4_ADDR(&gateway, 0, 0, 0, 0);
-    init_lwip_netif(&ipaddr, &netmask, &gateway);
-  }
-    // Wait until phy link up
-//   while (!ch390_get_link_status())
-//   {
-//        HAL_Delay(100);
-//   }
-//  netif_set_link_up(&ch390_netif);
-//  printf("netif link up\r\n");
-
-#if USE_DHCP
-    if (net_mode == 0)
-    {
-      dhcp_start(&ch390_netif);
-    }
-//    struct dhcp *dhcp;
-//    dhcp = netif_dhcp_data(&ch390_netif);
-//    // Wait untill dhcp complete
-//    while (dhcp->state != DHCP_STATE_BOUND)
-//    {
-//        if (ch390_get_int_pin())
-//        {
-//            ch390_int_handler();
-//        }
-//        sys_check_timeouts();
-//    }
-//     printf("DHCP complete\r\n");
-//     printf("IP: %s\r\n", ip4addr_ntoa(netif_ip4_addr(&ch390_netif)));
-//    
-    
-//    printf("DHCP complete\r\n");
-//    printf("IP: %s\r\n", ip4addr_ntoa(netif_ip4_addr(&ch390_netif)));
-#endif 
-  //  udpecho_init();
-   udp_discover_init();
-   tcp_client_init();
-   tcp_server_init();
+  network_app_init();
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-
   while (1)
   {
-    if (ch390_get_int_pin())
-     { 
-       ch390_int_handler();      
-      if((tcp_recv_arr[0]!=0)&&( tcp_recv_flag==1))
-      {
-        tcp_recv_flag=0;        
-        tcp_recv_data_process(); 
-        memset(tcp_recv_arr,0,sizeof(tcp_recv_arr));       
-       }
-     }
-     sys_check_timeouts ();
     /* USER CODE END WHILE */
     /* USER CODE BEGIN 3 */
-     if(uart_recv_flag==1)
-     {
-       uart_recv_flag=0;
-       uart_recv_data_process();         
-     } 
-     if (net_mode == 0)  /* DHCP模式下等待地址分配 */
-     {
-       dhcp = netif_dhcp_data(&ch390_netif);
-       if (dhcp != NULL && dhcp->state != DHCP_STATE_BOUND)
-       {
-         if (ch390_get_int_pin())
-          {
-              ch390_int_handler();
-          }
-          sys_check_timeouts ();
-          dhcp_prev_bound = 0;
-       }
-       else if (dhcp != NULL && dhcp->state == DHCP_STATE_BOUND && dhcp_prev_bound == 0)
-       {
-         /* DHCP首次获取到IP，打印信息 */
-         dhcp_prev_bound = 1;
-         printf("DHCP OK!\r\n");
-         printf("IP  : %s\r\n", ip4addr_ntoa(netif_ip4_addr(&ch390_netif)));
-         printf("Mask: %s\r\n", ip4addr_ntoa(netif_ip4_netmask(&ch390_netif)));
-         printf("GW  : %s\r\n", ip4addr_ntoa(netif_ip4_gw(&ch390_netif)));
-       }
-     }
+    network_app_poll();
   }
   /* USER CODE END 3 */
 }
@@ -824,7 +664,7 @@ void tcp_recv_data_process(void)
 void send_net_mode_ack(void)
 {
     uint8_t ack[8] = {0xFE, 0xA0, net_mode, 0x00, 0x00, 0x00, 0x00, 0xFF};
-    HAL_UART_Transmit(&huart1, ack, 8, 100);
+    control_transport_write(ack, 8);
 }
 
 /**
@@ -844,25 +684,25 @@ void query_net_config(void)
     /* 帧1: 模式 */
     buf[0] = 0xFE; buf[1] = 0xA0; buf[2] = net_mode;
     buf[3] = 0x00; buf[4] = 0x00; buf[5] = 0x00; buf[6] = 0x00; buf[7] = 0xFF;
-    HAL_UART_Transmit(&huart1, buf, 8, 100);
+    control_transport_write(buf, 8);
 
     /* 帧2: IP地址 (4字节) */
     buf[0] = 0xFE; buf[1] = 0xA1;
     buf[2] = ip4_addr1(ip); buf[3] = ip4_addr2(ip);
     buf[4] = ip4_addr3(ip); buf[5] = ip4_addr4(ip); buf[6] = 0x00; buf[7] = 0xFF;
-    HAL_UART_Transmit(&huart1, buf, 8, 100);
+    control_transport_write(buf, 8);
 
     /* 帧3: 子网掩码 (4字节) */
     buf[0] = 0xFE; buf[1] = 0xA2;
     buf[2] = ip4_addr1(mask); buf[3] = ip4_addr2(mask);
     buf[4] = ip4_addr3(mask); buf[5] = ip4_addr4(mask); buf[6] = 0x00; buf[7] = 0xFF;
-    HAL_UART_Transmit(&huart1, buf, 8, 100);
+    control_transport_write(buf, 8);
 
     /* 帧4: 网关 (4字节) */
     buf[0] = 0xFE; buf[1] = 0xA3;
     buf[2] = ip4_addr1(gw); buf[3] = ip4_addr2(gw);
     buf[4] = ip4_addr3(gw); buf[5] = ip4_addr4(gw); buf[6] = 0x00; buf[7] = 0xFF;
-    HAL_UART_Transmit(&huart1, buf, 8, 100);
+    control_transport_write(buf, 8);
 }
 
 /*uart接收数据处理*/  

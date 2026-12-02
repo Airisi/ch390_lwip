@@ -166,7 +166,7 @@ void USART1_IRQHandler(void)
   /* USER CODE END USART1_IRQn 0 */
   HAL_UART_IRQHandler(&huart1);
   /* USER CODE BEGIN USART1_IRQn 1 */
-  HAL_UART_Receive_IT(&huart1, uart_recv_arr, 8);
+//  HAL_UART_Receive_IT(&huart1, uart_recv_arr, 8);
   /* USER CODE END USART1_IRQn 1 */
 }
 
